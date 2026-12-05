@@ -111,3 +111,51 @@ export function studyAreaFitBounds(features: FeatureCollection): FitBounds {
   const dy = Math.max(y - bottom, top - y);
   return [toWgs84([x - dx, y - dy]), toWgs84([x + dx, y + dy])] as FitBounds;
 }
+
+function positionsOf(coordinates: any): number[][] {
+  if (!Array.isArray(coordinates)) return [];
+  if (typeof coordinates[0] === "number") return [coordinates];
+  return coordinates.flatMap(positionsOf);
+}
+
+function geometriesOf(geoJson: any): any[] {
+  if (geoJson?.type === "FeatureCollection")
+    return (geoJson.features ?? []).flatMap(geometriesOf);
+  if (geoJson?.type === "Feature") return geometriesOf(geoJson.geometry);
+  return geoJson?.coordinates ? [geoJson] : [];
+}
+
+function shiftLongitudes(coordinates: any, shift: number): any {
+  if (typeof coordinates[0] === "number")
+    return [coordinates[0] + shift, ...coordinates.slice(1)];
+  return coordinates.map((child: any) => shiftLongitudes(child, shift));
+}
+
+function shiftGeoJson(geoJson: any, shift: number): any {
+  if (geoJson?.type === "FeatureCollection")
+    return {
+      ...geoJson,
+      features: geoJson.features.map((f: any) => shiftGeoJson(f, shift)),
+    };
+  if (geoJson?.type === "Feature")
+    return { ...geoJson, geometry: shiftGeoJson(geoJson.geometry, shift) };
+  return geoJson?.coordinates
+    ? { ...geoJson, coordinates: shiftLongitudes(geoJson.coordinates, shift) }
+    : geoJson;
+}
+
+// The map repeats the world sideways (MapLibre's world copies), and Geoman
+// reports positions in the copy the shape was drawn on (longitude -468, say).
+// Move the whole shape by whole turns so its middle lands in the -180..180 copy.
+// Moving each vertex alone would tear a shape that crosses ±180, so such a shape
+// keeps its crossing.
+export function wrapLongitudes<T>(geoJson: T): T {
+  const longitudes = geometriesOf(geoJson)
+    .flatMap((geometry) => positionsOf(geometry.coordinates))
+    .map(([longitude]) => longitude)
+    .filter((longitude): longitude is number => Number.isFinite(longitude));
+  if (longitudes.length === 0) return geoJson;
+  const middle = (Math.min(...longitudes) + Math.max(...longitudes)) / 2;
+  const shift = -360 * Math.round(middle / 360);
+  return shift === 0 ? geoJson : shiftGeoJson(geoJson, shift);
+}

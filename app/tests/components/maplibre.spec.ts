@@ -1182,6 +1182,28 @@ describe("MapLibre", () => {
     expect(wrapper.emitted("mapReady")).toBeUndefined();
   });
 
+  it.each(["gm:create", "gm:editend"])(
+    "[behavior] saves a shape drawn on a world copy in -180..180 (%s)",
+    async (event) => {
+      const wrapper = mount(MapLibre, { global: { stubs: uiStubs } });
+      await flushPromises();
+      const map = mocks.mapInstances[0];
+      const drawn = {
+        type: "Feature",
+        properties: {},
+        geometry: { type: "Point", coordinates: [-468, 37] },
+      };
+      map.eventHandlers[event].forEach((handler: Function) =>
+        handler({ feature: { getGeoJson: () => drawn } }),
+      );
+      expect(mocks.studyArea.save).toHaveBeenCalledWith({
+        ...drawn,
+        geometry: { type: "Point", coordinates: [-108, 37] },
+      });
+      wrapper.unmount();
+    },
+  );
+
   it("[behavior] synchronizes stored geometry without saving Geoman's programmatic events", async () => {
     const previousStore = mocks.datasetStore;
     const liveStore = reactive({ ...previousStore, geoJson: null });

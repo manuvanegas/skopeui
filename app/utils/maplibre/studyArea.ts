@@ -6,6 +6,7 @@ import {
   emptyFeatureCollection,
   normalizeGeoJson,
   studyAreaFitBounds,
+  wrapLongitudes,
 } from "./geometry";
 import {
   createGeomanOptions,
@@ -211,12 +212,14 @@ export function createStudyAreaController(options: StudyAreaOptions) {
   }
 
   // geoman emits every shape as standard GeoJSON; a circle arrives as a Polygon.
+  // Its longitudes follow the world copy the shape was drawn on.
   function handleGmCreate(event: any) {
     if (disposed || ignoreStoreWatch) return;
 
-    const geoJson = event.feature?.getGeoJson?.();
-    if (!geoJson) return;
+    const drawn = event.feature?.getGeoJson?.();
+    if (!drawn) return;
 
+    const geoJson = wrapLongitudes(drawn);
     options.save(geoJson);
     fitToGeoJson(geoJson);
   }
@@ -224,10 +227,10 @@ export function createStudyAreaController(options: StudyAreaOptions) {
   function handleGmEditEnd(event: any) {
     if (disposed || ignoreStoreWatch) return;
 
-    const geoJson = event.feature?.getGeoJson?.();
-    if (!geoJson) return;
+    const edited = event.feature?.getGeoJson?.();
+    if (!edited) return;
 
-    options.save(geoJson);
+    options.save(wrapLongitudes(edited));
   }
 
   function handleGmRemove() {
