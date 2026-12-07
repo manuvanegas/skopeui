@@ -94,6 +94,33 @@
       }
     },
     {
+      "name": "multipolygon with overlapping parts",
+      "accepted": true,
+      "geometry": {
+        "type": "MultiPolygon",
+        "coordinates": [
+          [
+            [
+              [-108, 37],
+              [-107, 37],
+              [-107, 38],
+              [-108, 38],
+              [-108, 37]
+            ]
+          ],
+          [
+            [
+              [-107.5, 37.5],
+              [-106.5, 37.5],
+              [-106.5, 38.5],
+              [-107.5, 38.5],
+              [-107.5, 37.5]
+            ]
+          ]
+        ]
+      }
+    },
+    {
       "name": "bare line",
       "accepted": false,
       "geometry": {
@@ -154,6 +181,14 @@
             "properties": {}
           }
         ]
+      }
+    },
+    {
+      "name": "empty collection",
+      "accepted": false,
+      "geometry": {
+        "type": "FeatureCollection",
+        "features": []
       }
     }
   ]

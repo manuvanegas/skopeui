@@ -40,6 +40,8 @@ export const timeSeriesResponseFixture = {
   ],
 } satisfies SourcedTimeseries;
 
+export const studyAreaFixture = { type: "Point", coordinates: [-108.5, 37] };
+
 export function createDatasetStore(overrides: Record<string, unknown> = {}) {
   const store = reactive({
     metadata: datasetMetadataFixture,
@@ -55,14 +57,14 @@ export function createDatasetStore(overrides: Record<string, unknown> = {}) {
     timeSeriesRequestData: {
       dataset_id: "paleocar",
       variable_id: "tasmax",
-      selected_area: { type: "FeatureCollection", features: [] },
+      selected_area: studyAreaFixture,
       time_range: { gte: "0001-01-01", lte: "0003-01-01" },
     },
     timeSeriesRequestStatus: { status: "idle", messages: [] },
     defaultApiRequestData: {
       dataset_id: "paleocar",
       variable_id: "tasmax",
-      selected_area: { type: "FeatureCollection", features: [] },
+      selected_area: studyAreaFixture,
       time_range: { gte: "0001-01-01", lte: "0003-01-01" },
       max_processing_time: 20000,
     },

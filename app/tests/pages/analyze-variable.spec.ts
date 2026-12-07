@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createAnalysisStore,
   createDatasetStore,
+  studyAreaFixture,
   timeSeriesResponseFixture,
 } from "@/tests/fixtures/page-fixtures";
 import {
@@ -139,7 +140,7 @@ describe("route /dataset/:id/analyze/:variable", () => {
 
     datasetStore = createDatasetStore({
       hasGeoJson: true,
-      geoJson: { type: "FeatureCollection", features: [] },
+      geoJson: studyAreaFixture,
     });
     analysisStore = createAnalysisStore();
     messagesStore = {

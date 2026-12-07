@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createAppStore,
   createDatasetStore,
+  studyAreaFixture,
   timeSeriesResponseFixture,
 } from "@/tests/fixtures/page-fixtures";
 import {
@@ -403,7 +404,7 @@ describe("route /dataset/:id/visualize/:variable", () => {
     datasetStore.timeSeriesRequestData = {
       dataset_id: "paleocar",
       variable_id: "tasmax",
-      selected_area: { type: "FeatureCollection", features: [] },
+      selected_area: studyAreaFixture,
       time_range: { gte: "0002-01-01", lte: "0003-01-01" },
       zonal_statistic: "mean",
       transform: { type: "NoTransform" },
