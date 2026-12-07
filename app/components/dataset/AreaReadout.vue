@@ -17,10 +17,11 @@
 import { computed } from "vue";
 import { useDatasetStore } from "@/stores/dataset";
 
-// The API measures the shape after reprojecting it into the dataset's CRS, so
-// the readout only appears once a time series has come back.
+// The API measures the part of the shape inside the dataset's extent and counts
+// the cells it covers, so the readout only appears once a time series has come
+// back.
 const TOOLTIP =
-  "Area of the selected shape in the dataset's coordinate system, and the number of grid cells used in this time series.";
+  "Area of the selected shape within the dataset's extent, and the grid cells it covers. Cells without data in a year are left out of that year's value.";
 
 const datasetStore = useDatasetStore();
 const numberOfCells = computed(() => datasetStore.numberOfCells);
