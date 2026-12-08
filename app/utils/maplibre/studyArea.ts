@@ -1,9 +1,12 @@
 import type { Map, GeoJSONSource } from "maplibre-gl";
 import type { Geoman } from "@geoman-io/maplibre-geoman-free";
 import { createGeomanInstance } from "@geoman-io/maplibre-geoman-free";
-import { bbox as turfBbox } from "@turf/turf";
 import { MAP_COLORS, MAP_OPACITIES } from "@/utils/colors";
-import { emptyFeatureCollection, normalizeGeoJson } from "./geometry";
+import {
+  emptyFeatureCollection,
+  normalizeGeoJson,
+  studyAreaFitBounds,
+} from "./geometry";
 import {
   createGeomanOptions,
   MAX_FIT_ZOOM,
@@ -38,14 +41,13 @@ export function createStudyAreaController(options: StudyAreaOptions) {
   function fitToGeoJson(geoJson: any) {
     if (!map || !geoJson) return;
     try {
-      const [minX, minY, maxX, maxY] = turfBbox(geoJson as any);
-      map.fitBounds(
-        [
-          [minX, minY],
-          [maxX, maxY],
-        ],
-        { padding: 30, duration: 0, maxZoom: MAX_FIT_ZOOM },
-      );
+      const features = normalizeGeoJson(geoJson);
+      if (!features?.features.length) return;
+      map.fitBounds(studyAreaFitBounds(features), {
+        padding: 30,
+        duration: 0,
+        maxZoom: MAX_FIT_ZOOM,
+      });
     } catch {
       // Ignore invalid geometries during exploratory migration.
     }

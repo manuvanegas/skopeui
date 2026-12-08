@@ -752,6 +752,37 @@ describe("MapLibre", () => {
     );
   });
 
+  it("[behavior] frames a restored asymmetric polygon around its filled area", async () => {
+    mocks.studyArea.restore.mockImplementationOnce(() => {
+      mocks.datasetStore.geoJson = {
+        type: "Feature",
+        properties: {},
+        geometry: {
+          type: "Polygon",
+          coordinates: [
+            [
+              [-3, 1],
+              [3, 1],
+              [3, -1],
+              [-3, 1],
+            ],
+          ],
+        },
+      };
+    });
+    const wrapper = mount(MapLibre, { global: { stubs: uiStubs } });
+    await flushPromises();
+
+    const [[west, south], [east, north]] =
+      mocks.mapInstances[0].fitBounds.mock.lastCall[0];
+    // The triangle's centroid is one third of the way from its broad edge.
+    expect(west).toBeCloseTo(-3);
+    expect(east).toBeCloseTo(5);
+    expect(south).toBeCloseTo(-1);
+    expect(north).toBeCloseTo(5 / 3, 3);
+    wrapper.unmount();
+  });
+
   it("[behavior] offers only the four study-area drawing tools", async () => {
     mount(MapLibre, { global: { stubs: uiStubs } });
     await flushPromises();
