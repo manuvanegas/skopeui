@@ -119,7 +119,6 @@ export default defineNuxtConfig({
         "@geoman-io/maplibre-geoman-free",
         "@sentry/nuxt",
         "@turf/turf",
-        "@vue/devtools-core",
         "@vueuse/core",
         "ajv/dist/2020",
         "file-saver",
