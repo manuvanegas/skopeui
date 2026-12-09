@@ -27,7 +27,7 @@ FROM dependencies AS build
 
 ARG SKOPE_BUILD_ID=development
 ARG SKOPE_BUILD_VERSION=development
-ARG SKOPE_BUILD_REVISION
+ARG SKOPE_BUILD_SOURCE_URL
 
 ENV NODE_ENV=production \
     NITRO_PRESET=node-server
@@ -35,7 +35,7 @@ ENV NODE_ENV=production \
 COPY . .
 RUN SKOPE_BUILD_ID="$SKOPE_BUILD_ID" \
     SKOPE_BUILD_VERSION="$SKOPE_BUILD_VERSION" \
-    SKOPE_BUILD_REVISION="$SKOPE_BUILD_REVISION" \
+    SKOPE_BUILD_SOURCE_URL="$SKOPE_BUILD_SOURCE_URL" \
     npm run build
 
 # Keep build tools and package managers out of the deployed image.

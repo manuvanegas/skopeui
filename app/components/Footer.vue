@@ -45,9 +45,5 @@ import TermsOfUse from "@/components/TermsOfUse.vue";
 import Citation from "@/components/Citation.vue";
 import footer from "@/vendor/web-assets/footer.json";
 
-const { buildVersion, buildRevision } = useAppConfig();
-const sourceUrl = "https://github.com/openskope/skopeui";
-const buildSourceUrl = /^[a-f0-9]{40}$/.test(buildRevision)
-  ? `${sourceUrl}/commit/${buildRevision}`
-  : sourceUrl;
+const { buildVersion, buildSourceUrl } = useAppConfig();
 </script>

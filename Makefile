@@ -18,8 +18,10 @@ export WEB_ASSETS_REVISION
 export WEB_ASSETS_SOURCE ?= https://github.com/openskope/openskope.github.io.git
 export FONT_UPDATE_LOCK
 export SKOPE_BUILD_VERSION ?= $(shell git describe --tags --always --dirty)
-export SKOPE_BUILD_REVISION ?= $(shell git rev-parse --verify HEAD 2>/dev/null)
 export SKOPE_BUILD_ID ?= $(SKOPE_BUILD_VERSION)
+SKOPE_SOURCE_REPOSITORY_URL ?= https://github.com/openskope/skopeui
+BUILD_REVISION := $(shell git rev-parse --verify HEAD 2>/dev/null)
+export SKOPE_BUILD_SOURCE_URL := $(if $(BUILD_REVISION),$(SKOPE_SOURCE_REPOSITORY_URL)/commit/$(BUILD_REVISION))
 
 COMPOSE = docker compose --project-name $(COMPOSE_PROJECT_NAME) \
 	--project-directory . \

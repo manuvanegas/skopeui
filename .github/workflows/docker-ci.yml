@@ -29,7 +29,10 @@ jobs:
       - name: Run deployment regression tests
         run: make test-deploy
       - name: Build nuxt site for production deployment
-        run: make buildprod SKOPE_BUILD_ID="$GITHUB_SHA"
+        run: >-
+          make buildprod
+          SKOPE_BUILD_ID="$GITHUB_SHA"
+          SKOPE_SOURCE_REPOSITORY_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
       - name: Smoke-test and archive the exact runtime image
         run: python3 scripts/runtime-image.py export "$RUNNER_TEMP/runtime-image"
       - name: Retain tested image for deployment and rollback

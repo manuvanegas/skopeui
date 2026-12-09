@@ -55,7 +55,9 @@ export default defineNuxtConfig({
   appConfig: {
     buildId: process.env.SKOPE_BUILD_ID || "development",
     buildVersion: process.env.SKOPE_BUILD_VERSION || "development",
-    buildRevision: process.env.SKOPE_BUILD_REVISION || "",
+    buildSourceUrl:
+      process.env.SKOPE_BUILD_SOURCE_URL ||
+      "https://github.com/openskope/skopeui",
   },
 
   runtimeConfig: {
