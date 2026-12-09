@@ -27,13 +27,13 @@
           class="skope-footer__action"
           target="_blank"
           rel="noopener noreferrer"
-          href="https://github.com/openskope/skopeui/"
-          :aria-label="`Application source, build ${buildId}`"
+          :href="buildSourceUrl"
+          :aria-label="`Application source, build ${buildVersion}`"
         >
           <v-icon class="skope-footer__icon" aria-hidden="true"
             >mdi-github</v-icon
           >
-          {{ footer.labels.build }} {{ buildId }}
+          {{ footer.labels.build }} {{ buildVersion }}
         </a>
       </div>
     </div>
@@ -44,5 +44,10 @@
 import TermsOfUse from "@/components/TermsOfUse.vue";
 import Citation from "@/components/Citation.vue";
 import footer from "@/vendor/web-assets/footer.json";
-const { buildId } = useAppConfig();
+
+const { buildVersion, buildRevision } = useAppConfig();
+const sourceUrl = "https://github.com/openskope/skopeui";
+const buildSourceUrl = /^[a-f0-9]{40}$/.test(buildRevision)
+  ? `${sourceUrl}/commit/${buildRevision}`
+  : sourceUrl;
 </script>

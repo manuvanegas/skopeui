@@ -99,8 +99,9 @@ image rebuild. An already-open browser needs a reload to receive the new value.
 Make generates `app/generated/citation.txt` and `citation.bib` from `CITATION.cff`
 before tests and builds. These ignored text assets are imported with Vite's
 `?raw` suffix. Run `make citations` to generate them independently and `make clean`
-to remove them. The Git version is passed to Docker as `SKOPE_BUILD_ID` and
-compiled into Nuxt's `appConfig.buildId`; it stays tied to the built image.
+to remove them. Production images embed the footer version from
+`git describe --tags --always --dirty` and the full commit SHA for its GitHub
+link. The local dev server shows `Build: development` and links to the repository.
 
 API paths are resolved by `app/utils/apiEndpoints.ts` from the configured base.
 Analysis options, export README text, and statistics helpers have their own

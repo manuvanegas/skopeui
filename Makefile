@@ -17,7 +17,9 @@ export NUXT_PUBLIC_API_BASE
 export WEB_ASSETS_REVISION
 export WEB_ASSETS_SOURCE ?= https://github.com/openskope/openskope.github.io.git
 export FONT_UPDATE_LOCK
-export SKOPE_BUILD_ID ?= $(shell git describe --tags --always --dirty)
+export SKOPE_BUILD_VERSION ?= $(shell git describe --tags --always --dirty)
+export SKOPE_BUILD_REVISION ?= $(shell git rev-parse --verify HEAD 2>/dev/null)
+export SKOPE_BUILD_ID ?= $(SKOPE_BUILD_VERSION)
 
 COMPOSE = docker compose --project-name $(COMPOSE_PROJECT_NAME) \
 	--project-directory . \

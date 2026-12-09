@@ -54,6 +54,8 @@ export default defineNuxtConfig({
 
   appConfig: {
     buildId: process.env.SKOPE_BUILD_ID || "development",
+    buildVersion: process.env.SKOPE_BUILD_VERSION || "development",
+    buildRevision: process.env.SKOPE_BUILD_REVISION || "",
   },
 
   runtimeConfig: {
