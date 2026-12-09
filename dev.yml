@@ -5,6 +5,7 @@ services:
     image: openskope/skopeui:dev
     environment:
       SKOPE_BUILD_ID: ${SKOPE_BUILD_ID:-development}
+      SKOPE_BUILD_VERSION: "development${SKOPE_BUILD_VERSION:+ (${SKOPE_BUILD_VERSION})}"
     volumes:
       - ./app:/code
       - /code/node_modules

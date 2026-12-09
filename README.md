@@ -101,7 +101,9 @@ before tests and builds. These ignored text assets are imported with Vite's
 `?raw` suffix. Run `make citations` to generate them independently and `make clean`
 to remove them. Production images embed the footer version from
 `git describe --tags --always --dirty` and the full commit SHA for its GitHub
-link. The local dev server shows `Build: development` and links to the repository.
+link. The local dev footer links to the repository and shows `Build: development`,
+with the current Git description appended when available. Run `make deploy-dev`
+to recreate the dev container and refresh the description.
 
 API paths are resolved by `app/utils/apiEndpoints.ts` from the configured base.
 Analysis options, export README text, and statistics helpers have their own
