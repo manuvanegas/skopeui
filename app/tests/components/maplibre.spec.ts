@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => {
   };
 
   const appStore = {
+    rasterOpacityPercent: 70,
     stepNames: [
       "index",
       "dataset-id",
@@ -173,7 +174,7 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("@/stores/app", () => ({
-  useAppStore: () => mocks.appStore,
+  useAppStore: () => reactive(mocks.appStore),
 }));
 
 vi.mock("@/stores/dataset", () => ({
@@ -248,6 +249,7 @@ const uiStubs = {
 
 describe("MapLibre", () => {
   beforeEach(() => {
+    mocks.appStore.rasterOpacityPercent = 70;
     vi.stubGlobal("useRoute", () => mocks.routeState);
     vi.stubGlobal("useNuxtApp", () => ({
       $download: { saveAs: mocks.download },
@@ -511,6 +513,62 @@ describe("MapLibre", () => {
       wrapper.unmount();
     },
   );
+
+  it("keeps dataset opacity across map views and pending year swaps", async () => {
+    const options = { global: { stubs: uiStubs } };
+    const select = mount(MapLibre, options);
+    await flushPromises();
+    const selector = 'input[type="range"]';
+    expect(select.get<HTMLInputElement>(selector).element.value).toBe("70");
+    const exact = 'input[aria-label="Dataset opacity in percent"]';
+    const field = select.get<HTMLInputElement>(exact);
+    await select.get(selector).setValue("82");
+    expect(field.element.value).toBe("82");
+    await field.setValue("");
+    await select.setProps({ step: 104 });
+    expect(field.element.value).toBe("");
+    expect(select.get<HTMLInputElement>(selector).element.value).toBe("82");
+    await field.trigger("blur");
+    expect(field.element.value).toBe("82");
+    await field.setValue("110");
+    await field.trigger("keydown.enter");
+    expect(field.element.value).toBe("100");
+    expect(select.get<HTMLInputElement>(selector).element.value).toBe("100");
+    await field.setValue("35");
+    expect(select.get<HTMLInputElement>(selector).element.value).toBe("35");
+    expect(mocks.mapInstances[0].setPaintProperty).toHaveBeenCalledWith(
+      "cog-layer-a",
+      "raster-opacity",
+      0.35,
+    );
+    select.unmount();
+
+    mocks.routeState.name = "dataset-id-visualize-variable";
+    mocks.routeState.params.variable = ppt.id;
+    const visualize = mount(MapLibre, options);
+    await flushPromises();
+    const map = mocks.mapInstances[1];
+    expect(visualize.get<HTMLInputElement>(selector).element.value).toBe("35");
+    expect(map.getLayer("cog-layer-a").paint["raster-opacity"]).toBe(0.35);
+
+    await visualize.setProps({ step: 104 });
+    await visualize.get(exact).setValue("0");
+    expect(visualize.get<HTMLInputElement>(selector).element.value).toBe("0");
+    await visualize.get(exact).setValue("61");
+    expect(map.getLayer("cog-layer-b").paint["raster-opacity"]).toBe(0);
+    expect(map.setPaintProperty).not.toHaveBeenCalledWith(
+      "cog-layer-b",
+      "raster-opacity",
+      expect.anything(),
+    );
+    map.eventHandlers.render.slice().forEach((fn: Function) => fn());
+    expect(map.setPaintProperty).toHaveBeenCalledWith(
+      "cog-layer-b",
+      "raster-opacity",
+      0.61,
+    );
+    visualize.unmount();
+  });
 
   it("[behavior] acknowledges a year only after its raster swap renders", async () => {
     mocks.routeState.name = "dataset-id-visualize-variable";

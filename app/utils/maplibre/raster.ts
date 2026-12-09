@@ -6,6 +6,7 @@ import { FILL_LAYER_ID } from "./config";
 
 interface RasterOptions {
   template: () => string | null;
+  opacity: () => number;
   bounds: () => Bbox | undefined;
   legendOptions: () => ColorbarOptions | null;
   legendPosition: () => "bottom-left" | "bottom-right";
@@ -95,7 +96,7 @@ export function createRasterController(options: RasterOptions) {
         return;
       map.off("render", check);
       if (swap) {
-        map.setPaintProperty(slot.layerId, "raster-opacity", 0.7);
+        map.setPaintProperty(slot.layerId, "raster-opacity", options.opacity());
         removeCogSlot(cogFront);
         [cogFront, cogBack] = [cogBack, cogFront];
         preloadedStep = null;
@@ -125,7 +126,7 @@ export function createRasterController(options: RasterOptions) {
     removeCogSlot(cogBack);
     cogFront = COG_A;
     cogBack = COG_B;
-    addCogSlot(cogFront, step, 0.7);
+    addCogSlot(cogFront, step, options.opacity());
     waitForFrame(cogFront, step, false);
   }
 
@@ -218,6 +219,12 @@ export function createRasterController(options: RasterOptions) {
     if (options.template()) addCogRasterLayer(step);
   }
 
+  function updateOpacity() {
+    if (map?.getLayer(cogFront.layerId)) {
+      map.setPaintProperty(cogFront.layerId, "raster-opacity", options.opacity());
+    }
+  }
+
   function updateLegend(legend: ColorbarOptions | null) {
     if (!map || !isMapLoaded) return;
     if (!legend) {
@@ -250,6 +257,7 @@ export function createRasterController(options: RasterOptions) {
     preloadStep,
     reset,
     updateLegend,
+    updateOpacity,
     dispose,
   };
 }

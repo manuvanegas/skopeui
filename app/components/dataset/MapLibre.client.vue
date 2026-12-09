@@ -6,13 +6,40 @@
     elevation="1"
     variant="outlined"
   >
-    <PanelHeader>
+    <PanelHeader class="map-header">
       <!-- No readout while selecting: the API measures the area on extraction. -->
       <AreaReadout v-if="!isSelectArea" />
       <!-- What to do next. Stays put while a tool is active; that tool's own
            instruction follows the pointer. -->
       <div v-if="isSelectArea" class="draw-callout" data-test="draw-callout">
         {{ datasetStore.geoJson ? EDIT_CALLOUT : DRAW_CALLOUT }}
+      </div>
+      <div v-if="tileTemplate" class="raster-opacity">
+        <label class="opacity-slider">
+          Dataset opacity
+          <input
+            v-model.number="appStore.rasterOpacityPercent"
+            type="range"
+            min="0"
+            max="100"
+            :aria-valuetext="appStore.rasterOpacityPercent + '%'"
+          />
+        </label>
+        <label class="opacity-value">
+          <input
+            type="number"
+            inputmode="numeric"
+            min="0"
+            max="100"
+            step="1"
+            aria-label="Dataset opacity in percent"
+            :value="opacityDraft ?? appStore.rasterOpacityPercent"
+            @input="updateOpacityFromInput"
+            @blur="commitOpacityInput"
+            @keydown.enter.prevent="commitOpacityInput"
+          />
+          <span aria-hidden="true">%</span>
+        </label>
       </div>
       <!-- Keep both actions reachable when the header is narrow. -->
       <div v-if="isSelectArea" class="geojson-actions">
@@ -198,6 +225,7 @@ const legendOptions = computed((): ColorbarOptions | null => {
 
 const raster = createRasterController({
   template: () => tileTemplate.value,
+  opacity: () => appStore.rasterOpacityPercent / 100,
   bounds: () => metadata.value?.bbox,
   legendOptions: () => legendOptions.value,
   legendPosition: () => (isSelectArea.value ? "bottom-right" : "bottom-left"),
@@ -260,6 +288,29 @@ const scene = createMapScene({
     raster.dispose();
   },
 });
+
+// Keep incomplete entries editable while playback re-renders the map.
+const opacityDraft = ref<string | null>(null);
+
+function updateOpacityFromInput(event: Event) {
+  const input = event.currentTarget as HTMLInputElement;
+  if (input.validity.valid && Number.isInteger(input.valueAsNumber)) {
+    appStore.rasterOpacityPercent = input.valueAsNumber;
+    opacityDraft.value = null;
+  } else {
+    opacityDraft.value = input.value;
+  }
+}
+
+function commitOpacityInput(event: Event) {
+  const input = event.currentTarget as HTMLInputElement;
+  if (Number.isFinite(input.valueAsNumber)) {
+    const rounded = Math.round(input.valueAsNumber);
+    appStore.rasterOpacityPercent = Math.min(100, Math.max(0, rounded));
+  }
+  opacityDraft.value = null;
+  input.value = String(appStore.rasterOpacityPercent);
+}
 
 function getTileTemplate(): string | null {
   if (!props.displayRaster) return null;
@@ -353,6 +404,7 @@ watch(
     raster.preloadStep(preloadStep);
   },
 );
+watch(() => appStore.rasterOpacityPercent, raster.updateOpacity);
 watch(tileTemplate, () => raster.reset(props.step));
 watch([legendOptions, legendVisible], ([options, visible]) =>
   raster.updateLegend(visible ? options : null),
@@ -419,6 +471,59 @@ watch([legendOptions, legendVisible], ([options, visible]) =>
   box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.1);
   font-size: 13px;
   line-height: 1.4;
+}
+
+.map-header {
+  container-type: inline-size;
+}
+
+.raster-opacity {
+  flex: 1 0 auto;
+  max-width: 100%;
+  justify-content: center;
+}
+
+.raster-opacity,
+.opacity-slider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.opacity-slider input {
+  appearance: auto;
+  width: 80px;
+  min-width: 44px;
+  height: 44px;
+  accent-color: rgb(var(--v-theme-primary));
+}
+
+.raster-opacity input:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+@container (max-width: 30rem) {
+  .raster-opacity {
+    flex-basis: 100%;
+  }
+}
+
+.opacity-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.opacity-value input {
+  width: 4.5em;
+  min-height: 44px;
+  padding-inline: 4px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Right-aligned, on its own line too when the header wraps. */

@@ -30,6 +30,7 @@ export const useAppStore = defineStore("app", {
   state: () => ({
     isNavigationVisible: false,
     isFirstVisit: true,
+    rasterOpacityPercent: 70,
   }),
   getters: {
     steps: () => steps,
