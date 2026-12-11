@@ -184,6 +184,32 @@
       }
     },
     {
+      "name": "multipolygon split at the antimeridian",
+      "accepted": true,
+      "geometry": {
+        "type": "MultiPolygon",
+        "coordinates": [
+          [
+            [
+              [-180, 0],
+              [-175, 0],
+              [-175, 10],
+              [-180, 7.5],
+              [-180, 0]
+            ]
+          ],
+          [
+            [
+              [165, 0],
+              [180, 0],
+              [180, 7.5],
+              [165, 0]
+            ]
+          ]
+        ]
+      }
+    },
+    {
       "name": "empty collection",
       "accepted": false,
       "geometry": {
