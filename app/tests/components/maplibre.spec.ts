@@ -1259,22 +1259,76 @@ describe("MapLibre", () => {
     }
   });
 
-  it("[behavior] saves an edited shape as Geoman reports it", async () => {
+  it.each(["gm:editend", "gm:dragend", "gm:rotateend"])(
+    "[behavior] saves a shape as Geoman reports it at %s",
+    async (event) => {
+      const wrapper = mount(MapLibre, { global: { stubs: uiStubs } });
+      await flushPromises();
+      const map = mocks.mapInstances[0];
+      const edited = {
+        type: "Feature",
+        properties: {},
+        geometry: { type: "Point", coordinates: [-468, 37] },
+      };
+
+      map.eventHandlers[event].forEach((handler: Function) =>
+        handler({ feature: { getGeoJson: () => edited } }),
+      );
+
+      expect(mocks.studyArea.save).toHaveBeenCalledWith(edited);
+      wrapper.unmount();
+    },
+  );
+
+  it("[behavior] keeps Geoman's shape when saving keeps it as reported", async () => {
+    const previousStore = mocks.datasetStore;
+    const liveStore = reactive({ ...previousStore, geoJson: null });
+    mocks.datasetStore = liveStore;
     const wrapper = mount(MapLibre, { global: { stubs: uiStubs } });
-    await flushPromises();
-    const map = mocks.mapInstances[0];
-    const edited = {
-      type: "Feature",
-      properties: {},
-      geometry: { type: "Point", coordinates: [-468, 37] },
-    };
+    try {
+      await flushPromises();
+      const map = mocks.mapInstances[0];
+      const edited = {
+        type: "Feature",
+        properties: {},
+        geometry: { type: "Point", coordinates: [-108, 37] },
+      };
+      mocks.studyArea.save.mockImplementation((geoJson: any) => {
+        liveStore.geoJson = geoJson;
+      });
+      mocks.geomanInstance.features.deleteAll.mockClear();
+      mocks.geomanInstance.features.importGeoJson.mockClear();
 
-    map.eventHandlers["gm:editend"].forEach((handler: Function) =>
-      handler({ feature: { getGeoJson: () => edited } }),
-    );
+      // Importing would replace the feature mid-edit and end the edit.
+      map.eventHandlers["gm:editend"].forEach((handler: Function) =>
+        handler({ feature: { getGeoJson: () => edited } }),
+      );
+      await flushPromises();
+      expect(mocks.geomanInstance.features.deleteAll).not.toHaveBeenCalled();
+      expect(
+        mocks.geomanInstance.features.importGeoJson,
+      ).not.toHaveBeenCalled();
 
-    expect(mocks.studyArea.save).toHaveBeenCalledWith(edited);
-    wrapper.unmount();
+      // Later changes from elsewhere, such as switching datasets and back,
+      // are imported, even one equal to that save.
+      liveStore.geoJson = {
+        ...edited,
+        geometry: { type: "Point", coordinates: [10, 45] },
+      } as any;
+      await flushPromises();
+      liveStore.geoJson = edited as any;
+      await flushPromises();
+      expect(mocks.geomanInstance.features.importGeoJson).toHaveBeenCalledTimes(
+        2,
+      );
+      expect(
+        mocks.geomanInstance.features.importGeoJson.mock.calls[1]![0],
+      ).toEqual({ type: "FeatureCollection", features: [edited] });
+    } finally {
+      mocks.studyArea.save.mockReset();
+      wrapper.unmount();
+      mocks.datasetStore = previousStore;
+    }
   });
 
   it("[behavior] synchronizes stored geometry without saving Geoman's programmatic events", async () => {

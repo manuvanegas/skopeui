@@ -2,6 +2,7 @@ import type { Map, GeoJSONSource } from "maplibre-gl";
 import type { Geoman } from "@geoman-io/maplibre-geoman-free";
 import { createGeomanInstance } from "@geoman-io/maplibre-geoman-free";
 import { MAP_COLORS, MAP_OPACITIES } from "@/utils/colors";
+import { stableJson } from "@/utils/extractionIdentity";
 import {
   emptyFeatureCollection,
   normalizeGeoJson,
@@ -37,6 +38,8 @@ export function createStudyAreaController(options: StudyAreaOptions) {
   let zoomTimer: ReturnType<typeof setTimeout> | undefined;
   const listeners: Array<[string, (event: any) => void]> = [];
   let pendingStudyAreaGeoJson: any = null;
+  // The area last saved from Geoman, if saving kept it as Geoman reported it.
+  let savedAsShown: string | null = null;
 
   function fitToGeoJson(geoJson: any) {
     if (!map || !geoJson) return;
@@ -210,6 +213,15 @@ export function createStudyAreaController(options: StudyAreaOptions) {
     }
   }
 
+  // Geoman already shows an area saved as it reported it, and importing it
+  // again would end the edit in progress. One that saving moved into
+  // -180..180 or cut at ±180 is imported, so Geoman edits what is stored.
+  function saveFromGeoman(geoJson: unknown) {
+    options.save(geoJson);
+    const saved = stableJson(options.geometry());
+    savedAsShown = saved === stableJson(geoJson) ? saved : null;
+  }
+
   // geoman emits every shape as standard GeoJSON; a circle arrives as a Polygon.
   // Its longitudes follow the world copy the shape was drawn on; saving moves
   // them into -180..180, so fit to the saved area.
@@ -219,17 +231,19 @@ export function createStudyAreaController(options: StudyAreaOptions) {
     const geoJson = event.feature?.getGeoJson?.();
     if (!geoJson) return;
 
-    options.save(geoJson);
+    saveFromGeoman(geoJson);
     fitToGeoJson(options.geometry());
   }
 
+  // Geoman ends a vertex change with gm:editend, a drag with gm:dragend and a
+  // rotation with gm:rotateend.
   function handleGmEditEnd(event: any) {
     if (disposed || ignoreStoreWatch) return;
 
     const geoJson = event.feature?.getGeoJson?.();
     if (!geoJson) return;
 
-    options.save(geoJson);
+    saveFromGeoman(geoJson);
   }
 
   function handleGmRemove() {
@@ -259,6 +273,8 @@ export function createStudyAreaController(options: StudyAreaOptions) {
       if (disposed || map !== target) return false;
       listen("gm:create", handleGmCreate);
       listen("gm:editend", handleGmEditEnd);
+      listen("gm:dragend", handleGmEditEnd);
+      listen("gm:rotateend", handleGmEditEnd);
       listen("gm:remove", handleGmRemove);
       // Geoman starts an uncapped fit; replace it on the following task.
       listen("gm:globalzoom_to_featuresmodetoggled", (event) => {
@@ -290,8 +306,12 @@ export function createStudyAreaController(options: StudyAreaOptions) {
     if (disposed) return;
     // Programmatic Geoman events are suppressed in the handlers, but a newer
     // store selection must still queue while an earlier import is in flight.
+    // Only the store change right after a save can be that save.
     if (options.editable()) {
-      void syncDrawFromStore(geometry);
+      const shown =
+        savedAsShown !== null && stableJson(geometry) === savedAsShown;
+      savedAsShown = null;
+      if (!shown) void syncDrawFromStore(geometry);
       return;
     }
     updateStudyAreaDisplay(geometry);
