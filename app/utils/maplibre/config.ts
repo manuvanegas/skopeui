@@ -17,6 +17,9 @@ const EDIT_INSTRUCTIONS: Record<string, string> = {
 };
 export const TOOL_INSTRUCTIONS = { ...DRAW_INSTRUCTIONS, ...EDIT_INSTRUCTIONS };
 // Shown in the map's header on select area.
+export const CUT_AT_SEAM_NOTICE =
+  "This area crosses the 180° meridian, so part of it is at the opposite edge of the map.";
+
 export const DRAW_CALLOUT =
   "Choose a shape to draw your study area, or upload a GeoJSON file.";
 export const EDIT_CALLOUT =

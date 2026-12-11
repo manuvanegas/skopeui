@@ -87,6 +87,11 @@ export function createMapScene(options: SceneOptions) {
         options.selectedBaseLayerId(),
       ),
       minZoom: 2,
+      // Show one world. Geoman sets a dragged vertex to the pointer's
+      // longitude, which with world copies follows the copy under the pointer,
+      // so editing a shape seen through another copy would move vertices a
+      // whole world.
+      renderWorldCopies: false,
       ...("bbox" in viewport
         ? { bounds: viewport.bbox, fitBoundsOptions: { padding: 20 } }
         : {

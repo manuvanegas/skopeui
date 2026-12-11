@@ -276,6 +276,73 @@ describe("MapLibre", () => {
     vi.clearAllMocks();
   });
 
+  it.each(["dataset-id", "dataset-id-visualize-variable"])(
+    "[behavior] shows one world, not copies of it, on %s",
+    async (routeName) => {
+      mocks.routeState.name = routeName;
+      mocks.routeState.params = { id: "paleocar", variable: "ppt_annual" };
+      const wrapper = mount(MapLibre, {
+        global: { stubs: uiStubs },
+        props: { step: 103 },
+      });
+      await flushPromises();
+
+      expect(mocks.mapInstances[0].options.renderWorldCopies).toBe(false);
+      wrapper.unmount();
+    },
+  );
+
+  it.each([
+    ["dataset-id", true],
+    ["dataset-id", false],
+    ["dataset-id-visualize-variable", true],
+  ])(
+    "[behavior] on %s, says where the rest of an area cut at ±180 is (cut: %s)",
+    async (routeName, cut) => {
+      mocks.routeState.name = routeName;
+      mocks.routeState.params = { id: "paleocar", variable: "ppt_annual" };
+      const triangle = [
+        [
+          [165, 0],
+          [180, 0],
+          [180, 7.5],
+          [165, 0],
+        ],
+      ];
+      mocks.datasetStore.geoJson = {
+        type: "Feature",
+        properties: {},
+        geometry: cut
+          ? {
+              type: "MultiPolygon",
+              coordinates: [
+                [
+                  [
+                    [-180, 0],
+                    [-175, 0],
+                    [-175, 10],
+                    [-180, 7.5],
+                    [-180, 0],
+                  ],
+                ],
+                triangle,
+              ],
+            }
+          : { type: "Polygon", coordinates: triangle },
+      };
+      const wrapper = mount(MapLibre, {
+        global: { stubs: uiStubs },
+        props: { step: 103 },
+      });
+      await flushPromises();
+
+      const notice = wrapper.find('[data-test="seam-notice"]');
+      expect(notice.exists()).toBe(cut);
+      if (cut) expect(notice.text()).toContain("opposite edge of the map");
+      wrapper.unmount();
+    },
+  );
+
   it("[behavior] keeps credits below the map and detaches them on navigation", async () => {
     let resize!: () => void;
     const disconnect = vi.fn();

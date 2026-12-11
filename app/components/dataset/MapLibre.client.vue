@@ -76,6 +76,14 @@
       <div class="map-frame">
         <div ref="mapContainer" class="maplibre-map" />
         <div
+          v-if="cutAtSeam"
+          class="seam-notice"
+          role="status"
+          data-test="seam-notice"
+        >
+          {{ CUT_AT_SEAM_NOTICE }}
+        </div>
+        <div
           v-if="cursorHint && drawPointer"
           class="draw-cursor-hint"
           :style="{ left: `${drawPointer.x}px`, top: `${drawPointer.y}px` }"
@@ -147,7 +155,9 @@ import { getBasemaps, DEFAULT_BASEMAP_ID } from "@/utils/maplibre/basemaps";
 import { createMapScene } from "@/utils/maplibre/scene";
 import { createRasterController } from "@/utils/maplibre/raster";
 import { createStudyAreaController } from "@/utils/maplibre/studyArea";
+import { isCutAtSeam } from "@/utils/maplibre/geometry";
 import {
+  CUT_AT_SEAM_NOTICE,
   DRAW_CALLOUT,
   EDIT_CALLOUT,
   TOOL_INSTRUCTIONS,
@@ -180,6 +190,7 @@ const currentStep = computed(() =>
   appStore.stepNames.findIndex((step: unknown) => step === route.name),
 );
 const isSelectArea = computed(() => currentStep.value === 1);
+const cutAtSeam = computed(() => isCutAtSeam(datasetStore.geoJson));
 const activeTool = ref<string | null>(null);
 const cursorHint = computed(
   () => activeTool.value && TOOL_INSTRUCTIONS[activeTool.value],
@@ -447,6 +458,22 @@ watch([legendOptions, legendVisible], ([options, visible]) =>
   background: rgba(0, 0, 0, 0.75);
   color: #fff;
   font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.seam-notice {
+  position: absolute;
+  z-index: 5;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(420px, calc(100% - 120px));
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.1);
+  font-size: 13px;
   line-height: 1.4;
   pointer-events: none;
 }

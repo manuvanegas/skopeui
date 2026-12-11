@@ -6,7 +6,8 @@ import { usePersistenceStorage } from "@/composables/usePersistenceStorage";
 
 /** Dataset-scoped persistence for the single active, normalized study feature.
  * Saved and restored areas have longitudes in -180..180 (wrapLongitudes), so
- * one drawn on another world copy, or saved before that, reaches the API intact. */
+ * one dragged past the map's edge, or saved by an earlier version on another
+ * world copy, reaches the API intact. */
 export function useStudyArea() {
   const datasetStore = useDatasetStore();
   const messages = useMessagesStore();

@@ -224,8 +224,7 @@ export function createStudyAreaController(options: StudyAreaOptions) {
   }
 
   // geoman emits every shape as standard GeoJSON; a circle arrives as a Polygon.
-  // Its longitudes follow the world copy the shape was drawn on; saving moves
-  // them into -180..180, so fit to the saved area.
+  // Fit to the area as saved.
   function handleGmCreate(event: any) {
     if (disposed || ignoreStoreWatch) return;
 

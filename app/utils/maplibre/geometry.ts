@@ -1,4 +1,5 @@
 import {
+  area,
   bbox,
   bboxPolygon,
   featureCollection,
@@ -76,6 +77,29 @@ function geometryExtent(features: FeatureCollection): FitBounds {
   ];
 }
 
+// Pieces of a shape cut at ±180 (wrapLongitudes): one reaches -180 and
+// another reaches 180. A single piece around the whole world isn't cut.
+function isCut(pieces: unknown): boolean {
+  if (!Array.isArray(pieces)) return false;
+  const reaches = (rings: unknown, seam: number) =>
+    Array.isArray(rings) &&
+    Array.isArray(rings[0]) &&
+    rings[0].some(
+      (position) => Array.isArray(position) && position[0] === seam,
+    );
+  const only = (seam: number) =>
+    pieces.some((rings) => reaches(rings, seam) && !reaches(rings, -seam));
+  return only(-180) && only(180);
+}
+
+/** Whether an area is cut at ±180, so its pieces are at the map's two edges. */
+export function isCutAtSeam(geoJson: unknown): boolean {
+  return geometriesOf(geoJson).some(
+    (geometry) =>
+      geometry.type === "MultiPolygon" && isCut(geometry.coordinates),
+  );
+}
+
 // Geoman drags a polygon by keeping each vertex's distance and bearing from the
 // pointer, so a shape cut at ±180 comes back as pieces side by side, inside
 // -180..180, where saving has nothing to cut. Merge pieces that meet, so the old
@@ -110,23 +134,22 @@ export function mergePieces<T>(geoJson: T): T {
   }
 }
 
-// A shape cut at ±180 (wrapLongitudes) is one area on the map. Move the pieces
-// that start at -180 one turn east, so it is fitted as one piece.
-function joinAtSeam(polygons: Position[][][]): Position[][][] {
-  let west = false;
-  let east = false;
-  eachPosition(polygons, ([longitude]) => {
-    if (longitude === -180) west = true;
-    if (longitude === 180) east = true;
-  });
-  if (!west || !east) return polygons;
-  const touches = (rings: Position[][], seam: number) =>
-    rings[0]!.some(([longitude]) => longitude === seam);
-  return polygons.map((rings) =>
-    touches(rings, -180) && !touches(rings, 180)
-      ? shiftLongitudes(rings, 360)
-      : rings,
-  );
+// The map shows one world, so the pieces of a shape cut at ±180 are at its two
+// edges, and no view shows both at once. Fit the larger piece; the map says
+// where the rest is.
+function largestPieceIfCut(
+  geometry: Polygon | MultiPolygon,
+): Polygon | MultiPolygon {
+  if (geometry.type !== "MultiPolygon" || !isCut(geometry.coordinates))
+    return geometry;
+  const pieces = geometry.coordinates;
+  let largest = pieces[0]!;
+  let largestArea = -1;
+  for (const rings of pieces) {
+    const pieceArea = area(polygon(rings));
+    if (pieceArea > largestArea) [largest, largestArea] = [rings, pieceArea];
+  }
+  return { type: "Polygon", coordinates: largest };
 }
 
 // Fit symmetric bounds around the center of the fill in map (Mercator) space.
@@ -139,18 +162,11 @@ export function studyAreaFitBounds(features: FeatureCollection): FitBounds {
   )
     return geometryExtent(features);
 
-  const joined = joinAtSeam(
-    geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates,
-  );
-  // toMercator folds longitudes past ±180 back into range, which would tear a
-  // shape joined across the seam. Center such a shape on 0° while projecting.
-  const [west, east] = longitudeRange([{ coordinates: joined }])!;
-  const offset = inRange(west) && inRange(east) ? 0 : (west + east) / 2;
-  const projected = toMercator({
-    type: "MultiPolygon",
-    coordinates: shiftLongitudes(joined, -offset),
-  } as MultiPolygon);
-  const polygons = projected.coordinates;
+  const projected = toMercator(largestPieceIfCut(geometry));
+  const polygons =
+    projected.type === "Polygon"
+      ? [projected.coordinates]
+      : projected.coordinates;
   const [left, bottom, right, top] = bbox(projected, { recompute: true });
   let totalTwiceArea = 0;
   let momentX = 0;
@@ -185,9 +201,7 @@ export function studyAreaFitBounds(features: FeatureCollection): FitBounds {
   const y = bottom + momentY / (3 * totalTwiceArea);
   const dx = Math.max(x - left, right - x);
   const dy = Math.max(y - bottom, top - y);
-  return [toWgs84([x - dx, y - dy]), toWgs84([x + dx, y + dy])].map(
-    ([longitude, latitude]) => [longitude! + offset, latitude!],
-  ) as FitBounds;
+  return [toWgs84([x - dx, y - dy]), toWgs84([x + dx, y + dy])] as FitBounds;
 }
 
 // A position is the innermost array, whatever it holds: stored or posted areas
@@ -356,10 +370,11 @@ function place(geoJson: any, shift: number, middle: number): any {
     : geoJson;
 }
 
-// The map repeats the world sideways (MapLibre's world copies), and Geoman
-// reports positions in the copy the shape was drawn on (longitude -468, say).
-// Move the whole shape by whole turns so its middle lands in the -180..180 copy,
-// then cut any polygon that still crosses ±180 into pieces on either side.
+// Longitudes past ±180 come from a shape dragged past the map's edge, a posted
+// area, or one saved by an earlier version, which repeated the world sideways
+// and saved positions in the copy a shape was drawn on (longitude -468, say).
+// Move the whole shape by whole turns so its middle lands in -180..180, then
+// cut any polygon that still crosses ±180 into pieces on either side.
 // A shape already in -180..180 is returned as it is, so a point at 180 stays.
 export function wrapLongitudes<T>(geoJson: T): T {
   const range = longitudeRange(geometriesOf(geoJson));

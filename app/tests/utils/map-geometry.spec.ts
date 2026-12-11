@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import geometryContract from "@/tests/fixtures/geometry-contract.json";
 import {
+  isCutAtSeam,
   mergePieces,
   studyAreaFitBounds,
   wrapLongitudes,
@@ -75,15 +76,124 @@ it("cuts a shape that crosses ±180 into pieces on either side", () => {
   ).toEqual(wrapped);
 });
 
-it("fits the view to a shape cut at ±180 as one piece, around the seam", () => {
+// The map shows one world, so the pieces of a cut shape sit at its two edges.
+it.each([
+  ["the eastern", acrossTheSeam, 165, 185],
+  [
+    "the western",
+    polygon([
+      [100, 0],
+      [400, 0],
+      [400, 5],
+      [100, 5],
+      [100, 0],
+    ]),
+    -180,
+    40,
+  ],
+])(
+  "fits a shape cut at ±180 to its larger piece, %s one",
+  (_, shape, expectedWest, expectedEast) => {
+    const [[west], [east]] = studyAreaFitBounds({
+      type: "FeatureCollection",
+      features: [wrapLongitudes(shape) as any],
+    });
+
+    expect(west).toBeCloseTo(expectedWest);
+    expect(east).toBeCloseTo(expectedEast);
+  },
+);
+
+it("finds a shape cut at ±180", () => {
+  expect(isCutAtSeam(wrapLongitudes(acrossTheSeam))).toBe(true);
+});
+
+it.each([
+  ["a point on the 180° meridian", { type: "Point", coordinates: [180, 37] }],
+  [
+    "a band around the whole world",
+    {
+      type: "MultiPolygon",
+      coordinates: [
+        [
+          [
+            [-180, 0],
+            [180, 0],
+            [180, 5],
+            [-180, 5],
+            [-180, 0],
+          ],
+        ],
+      ],
+    },
+  ],
+  [
+    "pieces that reach only -180",
+    {
+      type: "MultiPolygon",
+      coordinates: [
+        [
+          [
+            [-180, 0],
+            [-170, 0],
+            [-170, 5],
+            [-180, 0],
+          ],
+        ],
+        [
+          [
+            [-100, 0],
+            [-90, 0],
+            [-90, 5],
+            [-100, 0],
+          ],
+        ],
+      ],
+    },
+  ],
+  [
+    "malformed pieces",
+    { type: "MultiPolygon", coordinates: [null, [[null]], [[[180, 0]]]] },
+  ],
+  ["no area", null],
+])("doesn't take %s for a cut shape", (_, area) => {
+  expect(isCutAtSeam(area)).toBe(false);
+});
+
+it("fits every piece of a multipolygon that isn't cut at ±180", () => {
   const [[west], [east]] = studyAreaFitBounds({
     type: "FeatureCollection",
-    features: [wrapLongitudes(acrossTheSeam) as any],
+    features: [
+      {
+        type: "Feature",
+        properties: {},
+        geometry: {
+          type: "MultiPolygon",
+          coordinates: [
+            [
+              [
+                [-180, 0],
+                [-170, 0],
+                [-170, 5],
+                [-180, 0],
+              ],
+            ],
+            [
+              [
+                [-100, 0],
+                [-90, 0],
+                [-90, 5],
+                [-100, 0],
+              ],
+            ],
+          ],
+        },
+      },
+    ],
   });
 
-  expect(west).toBeGreaterThanOrEqual(165);
-  expect(east).toBeGreaterThan(185);
-  expect(east).toBeLessThan(195);
+  expect(west).toBeLessThanOrEqual(-180);
+  expect(east).toBeGreaterThanOrEqual(-90);
 });
 
 it("merges the earlier cut when a shape cut at ±180 is dragged", () => {
@@ -106,23 +216,6 @@ it("merges the earlier cut when a shape cut at ±180 is dragged", () => {
     wrapLongitudes(drag(acrossTheSeam, 10)).geometry,
   );
   expect(dragged.geometry.coordinates).toHaveLength(2);
-});
-
-it("fits a shape cut at ±180 whose western piece reaches past 0°", () => {
-  const wide = polygon([
-    [100, 0],
-    [400, 0],
-    [400, 5],
-    [100, 5],
-    [100, 0],
-  ]);
-  const [[west], [east]] = studyAreaFitBounds({
-    type: "FeatureCollection",
-    features: [wrapLongitudes(wide) as any],
-  });
-
-  expect(west).toBeCloseTo(100);
-  expect(east).toBeCloseTo(400);
 });
 
 // What Geoman reported after dragging the rectangle 170..190 × 10..20, saved
