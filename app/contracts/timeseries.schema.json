@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "TimeseriesContracts",
-  "x-skope-generated-from": "openskope/skope-api@8b3982d9f4c62bcb5494a62f13ed3646c1342f54 OpenAPI components",
+  "x-skope-generated-from": "openskope/skope-api@1dd7ef9fb4ef921686af766a9f4557e43f330509 OpenAPI components",
   "type": "object",
   "additionalProperties": false,
   "properties": {
