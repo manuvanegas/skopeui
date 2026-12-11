@@ -76,6 +76,40 @@ function geometryExtent(features: FeatureCollection): FitBounds {
   ];
 }
 
+// Geoman drags a polygon by keeping each vertex's distance and bearing from the
+// pointer, so a shape cut at ±180 comes back as pieces side by side, inside
+// -180..180, where saving has nothing to cut. Merge pieces that meet, so the old
+// cut doesn't stay inside the shape. Anything else is returned as it is.
+export function mergePieces<T>(geoJson: T): T {
+  const area = geoJson as any;
+  if (area?.type === "Feature") {
+    const geometry = mergePieces(area.geometry);
+    return geometry === area.geometry ? geoJson : { ...area, geometry };
+  }
+  if (area?.type !== "MultiPolygon" || !(area.coordinates?.length > 1))
+    return geoJson;
+  try {
+    const merged = union(
+      featureCollection(
+        snap(area.coordinates).map((rings: Position[][]) => polygon(rings)),
+      ),
+    )?.geometry;
+    if (!merged) return geoJson;
+    const pieces =
+      merged.type === "Polygon" ? [merged.coordinates] : merged.coordinates;
+    if (pieces.length === area.coordinates.length) return geoJson;
+    return (
+      pieces.length === 1
+        ? { type: "Polygon", coordinates: pieces[0] }
+        : { type: "MultiPolygon", coordinates: pieces }
+    ) as T;
+  } catch {
+    // If the pieces can't be merged (malformed positions, say), they are
+    // saved as Geoman reported them.
+    return geoJson;
+  }
+}
+
 // A shape cut at ±180 (wrapLongitudes) is one area on the map. Move the pieces
 // that start at -180 one turn east, so it is fitted as one piece.
 function joinAtSeam(polygons: Position[][][]): Position[][][] {
@@ -192,6 +226,18 @@ function inRange(longitude: number) {
   return longitude >= -180 && longitude <= 180;
 }
 
+// Clipping needs edges that meet to match exactly, and Geoman's trigonometry
+// leaves them about 1e-14° apart: they then stay apart, or the clip throws.
+// Snap positions to 1e-9° (about 0.1 mm) before clipping.
+function snap(coordinates: any): any {
+  if (!Array.isArray(coordinates)) return coordinates;
+  if (!Array.isArray(coordinates[0]))
+    return coordinates.map((value) =>
+      typeof value === "number" ? Math.round(value * 1e9) / 1e9 : value,
+    );
+  return coordinates.map(snap);
+}
+
 function shiftLongitudes(coordinates: any, shift: number): any {
   if (!Array.isArray(coordinates)) return coordinates;
   if (!Array.isArray(coordinates[0]))
@@ -215,7 +261,7 @@ function splitAtSeam(
   polygons: Position[][][],
   [west, east]: [number, number],
 ): Position[][][] {
-  const shape = multiPolygon(polygons as any);
+  const shape = multiPolygon(snap(polygons));
   const pieces: Feature<Polygon>[] = [];
   const last = Math.round(east / 360);
   for (let turns = Math.round(west / 360); turns <= last; turns++) {

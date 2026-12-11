@@ -1280,6 +1280,37 @@ describe("MapLibre", () => {
     },
   );
 
+  it("[behavior] saves pieces Geoman drags back side by side as one shape", async () => {
+    const wrapper = mount(MapLibre, { global: { stubs: uiStubs } });
+    await flushPromises();
+    const map = mocks.mapInstances[0];
+    const side = (west: number, east: number) => [
+      [
+        [west, 10],
+        [east, 10],
+        [east, 20],
+        [west, 20],
+        [west, 10],
+      ],
+    ];
+    const dragged = {
+      type: "Feature",
+      properties: {},
+      geometry: {
+        type: "MultiPolygon",
+        coordinates: [side(165, 175), side(155, 165)],
+      },
+    };
+
+    map.eventHandlers["gm:dragend"].forEach((handler: Function) =>
+      handler({ feature: { getGeoJson: () => dragged } }),
+    );
+
+    const [saved] = mocks.studyArea.save.mock.calls[0]! as any[];
+    expect(saved.geometry.type).toBe("Polygon");
+    wrapper.unmount();
+  });
+
   it("[behavior] keeps Geoman's shape when saving keeps it as reported", async () => {
     const previousStore = mocks.datasetStore;
     const liveStore = reactive({ ...previousStore, geoJson: null });

@@ -5,6 +5,7 @@ import { MAP_COLORS, MAP_OPACITIES } from "@/utils/colors";
 import { stableJson } from "@/utils/extractionIdentity";
 import {
   emptyFeatureCollection,
+  mergePieces,
   normalizeGeoJson,
   studyAreaFitBounds,
 } from "./geometry";
@@ -214,10 +215,10 @@ export function createStudyAreaController(options: StudyAreaOptions) {
   }
 
   // Geoman already shows an area saved as it reported it, and importing it
-  // again would end the edit in progress. One that saving moved into
+  // again would end the edit in progress. One that saving merged, moved into
   // -180..180 or cut at ±180 is imported, so Geoman edits what is stored.
   function saveFromGeoman(geoJson: unknown) {
-    options.save(geoJson);
+    options.save(mergePieces(geoJson));
     const saved = stableJson(options.geometry());
     savedAsShown = saved === stableJson(geoJson) ? saved : null;
   }

@@ -1,6 +1,10 @@
 import { expect, it } from "vitest";
 import geometryContract from "@/tests/fixtures/geometry-contract.json";
-import { studyAreaFitBounds, wrapLongitudes } from "@/utils/maplibre/geometry";
+import {
+  mergePieces,
+  studyAreaFitBounds,
+  wrapLongitudes,
+} from "@/utils/maplibre/geometry";
 import { parseTimeseriesRequest } from "@/utils/savedAnalysis";
 
 function polygon(ring: number[][]) {
@@ -95,7 +99,7 @@ it("merges the earlier cut when a shape cut at ±180 is dragged", () => {
     },
   });
 
-  // Geoman moves both pieces 10° east; the old cut is now at -170.
+  // Both pieces move 10° east, past 180; the old cut is now at -170.
   const dragged = wrapLongitudes(drag(wrapLongitudes(acrossTheSeam), 10));
 
   expect(dragged.geometry).toEqual(
@@ -119,6 +123,103 @@ it("fits a shape cut at ±180 whose western piece reaches past 0°", () => {
 
   expect(west).toBeCloseTo(100);
   expect(east).toBeCloseTo(400);
+});
+
+// What Geoman reported after dragging the rectangle 170..190 × 10..20, saved
+// cut at ±180, 15° west: it keeps each vertex's distance and bearing from the
+// pointer, so the far piece comes back next to the near one, inside -180..180,
+// and the edges they share differ by about 1e-14°.
+const draggedBack = {
+  type: "MultiPolygon",
+  coordinates: [
+    [
+      [
+        [165.00000000000003, 10.000000000000002],
+        [175.00000000000003, 9.999999999999998],
+        [175.00000000000003, 20],
+        [165.00000000000003, 20],
+        [165.00000000000003, 10.000000000000002],
+      ],
+    ],
+    [
+      [
+        [155, 9.999999999999986],
+        [165.00000000000003, 10.00000000000001],
+        [165.00000000000003, 19.999999999999993],
+        [155, 20.000000000000014],
+        [155, 9.999999999999986],
+      ],
+    ],
+  ],
+};
+
+it("merges the pieces Geoman drags back side by side", () => {
+  const merged = mergePieces({
+    type: "Feature",
+    properties: { kept: true },
+    geometry: draggedBack,
+  });
+
+  expect(merged.properties).toEqual({ kept: true });
+  expect(merged.geometry.type).toBe("Polygon");
+  const longitudes = (
+    merged.geometry.coordinates as unknown as number[][][]
+  )[0]!.map(([longitude]) => longitude!);
+  expect(Math.min(...longitudes)).toBeCloseTo(155);
+  expect(Math.max(...longitudes)).toBeCloseTo(175);
+});
+
+it.each([
+  [
+    "a polygon",
+    polygon([
+      [-110, 36],
+      [-107, 36],
+      [-107, 38],
+      [-110, 36],
+    ]),
+  ],
+  ["pieces that don't meet", wrapLongitudes(acrossTheSeam)],
+  [
+    "malformed pieces",
+    { type: "MultiPolygon", coordinates: [[[[null, 1]]], [[[2, 3]]]] },
+  ],
+])("leaves %s to merge as it is", (_, area) => {
+  expect(mergePieces(area)).toBe(area);
+});
+
+it("cuts a dragged shape whose shared edges are 1e-14° apart", () => {
+  // Reported by a Geoman drag of a rectangle cut at ±180; clipping it unsnapped
+  // threw, and it was saved past 180.
+  const reported = {
+    type: "MultiPolygon",
+    coordinates: [
+      [
+        [
+          [175.44502562507012, 42.29178528349378],
+          [189.759311442306, 42.288203693864126],
+          [189.7742967488155, 58.6289717554652],
+          [175.4508794919671, 58.63255561817936],
+          [175.44502562507012, 42.29178528349378],
+        ],
+      ],
+      [
+        [
+          [165.6122447099665, 42.29239601261312],
+          [175.44502562507012, 42.291785283493795],
+          [175.4508794919671, 58.63255561817933],
+          [165.61157874307585, 58.63316675126236],
+          [165.6122447099665, 42.29239601261312],
+        ],
+      ],
+    ],
+  };
+
+  const saved = wrapLongitudes(mergePieces(reported));
+
+  expect(saved.coordinates).toHaveLength(2);
+  for (const [longitude] of saved.coordinates.flat(2))
+    expect(Math.abs(longitude!)).toBeLessThanOrEqual(180);
 });
 
 it("leaves a shape it can't cut as it is, without throwing", () => {
