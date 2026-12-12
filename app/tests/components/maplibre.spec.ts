@@ -1415,6 +1415,59 @@ describe("MapLibre", () => {
     wrapper.unmount();
   });
 
+  it("[behavior] replaces the previous drawing and rolls back a failed edit", async () => {
+    const previousStore = mocks.datasetStore;
+    const liveStore = reactive({ ...previousStore, geoJson: null });
+    mocks.datasetStore = liveStore;
+    const wrapper = mount(MapLibre, { global: { stubs: uiStubs } });
+    try {
+      await flushPromises();
+      const map = mocks.mapInstances[0];
+      const features = mocks.geomanInstance.features;
+      const draw = async (event: string, longitude: number) => {
+        const point = {
+          type: "Feature",
+          properties: {},
+          geometry: { type: "Point", coordinates: [longitude, 37] },
+        };
+        map.eventHandlers[event].forEach((handler: Function) =>
+          handler({ feature: { getGeoJson: () => point } }),
+        );
+        await flushPromises();
+        return point;
+      };
+      mocks.studyArea.save.mockImplementation((geometry: any) => {
+        liveStore.geoJson = geometry;
+      });
+      await draw("gm:create", -109);
+      features.deleteAll.mockClear();
+      const replacement = await draw("gm:create", -108);
+      expect(features.deleteAll).toHaveBeenCalledOnce();
+      expect(features.importGeoJson).toHaveBeenLastCalledWith({
+        type: "FeatureCollection",
+        features: [replacement],
+      });
+      expect(liveStore.geoJson).toEqual(replacement);
+
+      features.importGeoJson.mockClear();
+      mocks.studyArea.save.mockImplementationOnce(() => {
+        throw new Error("The polygon could not be split.");
+      });
+      await draw("gm:editend", -107);
+      expect(mocks.messageError).toHaveBeenCalledWith(
+        expect.stringContaining("could not be split"),
+      );
+      expect(features.importGeoJson).toHaveBeenLastCalledWith({
+        type: "FeatureCollection",
+        features: [replacement],
+      });
+    } finally {
+      mocks.studyArea.save.mockReset();
+      wrapper.unmount();
+      mocks.datasetStore = previousStore;
+    }
+  });
+
   it("[behavior] keeps Geoman's shape when saving keeps it as reported", async () => {
     const previousStore = mocks.datasetStore;
     const liveStore = reactive({ ...previousStore, geoJson: null });

@@ -24,6 +24,7 @@ interface StudyAreaOptions {
   geometry: () => unknown;
   save: (geometry: unknown) => void;
   clear: () => void;
+  onSaveError: (message: string) => void;
   onTool: (tool: string | null) => void;
   onPointer: (point: { x: number; y: number } | null) => void;
 }
@@ -217,33 +218,34 @@ export function createStudyAreaController(options: StudyAreaOptions) {
   // Geoman already shows an area saved as it reported it, and importing it
   // again would end the edit in progress. One that saving merged, moved into
   // -180..180 or cut at ±180 is imported, so Geoman edits what is stored.
-  function saveFromGeoman(geoJson: unknown) {
-    options.save(mergePieces(geoJson));
-    const saved = stableJson(options.geometry());
-    savedAsShown = saved === stableJson(geoJson) ? saved : null;
-  }
-
-  // geoman emits every shape as standard GeoJSON; a circle arrives as a Polygon.
-  // Fit to the area as saved.
-  function handleGmCreate(event: any) {
+  function saveFromGeoman(event: any, created: boolean) {
     if (disposed || ignoreStoreWatch) return;
-
     const geoJson = event.feature?.getGeoJson?.();
     if (!geoJson) return;
 
-    saveFromGeoman(geoJson);
-    fitToGeoJson(options.geometry());
-  }
+    const previous = options.geometry();
+    savedAsShown = null;
+    try {
+      options.save(mergePieces(geoJson));
+    } catch (error) {
+      options.onSaveError(
+        `Unable to save the study area. ${error instanceof Error ? error.message : ""}`.trim(),
+      );
+      void syncDrawFromStore(previous);
+      return;
+    }
 
-  // Geoman ends a vertex change with gm:editend, a drag with gm:dragend and a
-  // rotation with gm:rotateend.
-  function handleGmEditEnd(event: any) {
-    if (disposed || ignoreStoreWatch) return;
-
-    const geoJson = event.feature?.getGeoJson?.();
-    if (!geoJson) return;
-
-    saveFromGeoman(geoJson);
+    const saved = options.geometry();
+    // A new drawing can leave its predecessor in Geoman even if persistence
+    // kept the new geometry verbatim. Reconcile both features on replacement.
+    const savedJson = stableJson(saved);
+    if ((!created || !previous) && savedJson === stableJson(geoJson)) {
+      if (previous !== saved) savedAsShown = savedJson;
+    } else if (previous === saved) {
+      // An identical replacement doesn't trigger the store watcher.
+      void syncDrawFromStore(saved);
+    }
+    if (created) fitToGeoJson(saved);
   }
 
   function handleGmRemove() {
@@ -271,10 +273,9 @@ export function createStudyAreaController(options: StudyAreaOptions) {
       gm = geoman;
       await syncDrawFromStore(options.geometry());
       if (disposed || map !== target) return false;
-      listen("gm:create", handleGmCreate);
-      listen("gm:editend", handleGmEditEnd);
-      listen("gm:dragend", handleGmEditEnd);
-      listen("gm:rotateend", handleGmEditEnd);
+      listen("gm:create", (event) => saveFromGeoman(event, true));
+      for (const eventName of ["gm:editend", "gm:dragend", "gm:rotateend"])
+        listen(eventName, (event) => saveFromGeoman(event, false));
       listen("gm:remove", handleGmRemove);
       // Geoman starts an uncapped fit; replace it on the following task.
       listen("gm:globalzoom_to_featuresmodetoggled", (event) => {

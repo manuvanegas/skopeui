@@ -315,7 +315,7 @@ it("cuts a dragged shape whose shared edges are 1e-14° apart", () => {
     expect(Math.abs(longitude!)).toBeLessThanOrEqual(180);
 });
 
-it("leaves a shape it can't cut as it is, without throwing", () => {
+it("rejects a shape whose seam cut fails", () => {
   const malformed = {
     type: "Polygon",
     coordinates: [
@@ -334,12 +334,7 @@ it("leaves a shape it can't cut as it is, without throwing", () => {
     ],
   };
 
-  expect(wrapLongitudes(malformed).coordinates[0]).toEqual([
-    [165, 0],
-    [185, 0],
-    [185, 10],
-    [165, 0],
-  ]);
+  expect(() => wrapLongitudes(malformed)).toThrow("could not be split");
 });
 
 it.each([

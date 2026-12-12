@@ -26,9 +26,15 @@ export function useStudyArea() {
     const geoJson = Object.hasOwn(datasetStore.unpersistedStudyAreas, key)
       ? datasetStore.unpersistedStudyAreas[key]
       : persistenceStorage.get(key) || null;
-    datasetStore.setGeoJson(
-      hasStudyArea(geoJson) ? wrapLongitudes(geoJson) : null,
-    );
+    let restored: unknown = null;
+    try {
+      if (hasStudyArea(geoJson)) restored = wrapLongitudes(geoJson);
+    } catch (error) {
+      messages.warning(
+        `Unable to restore the saved study area. ${error instanceof Error ? error.message : ""} Draw or upload a replacement.`,
+      );
+    }
+    datasetStore.setGeoJson(restored);
   }
 
   function clear() {

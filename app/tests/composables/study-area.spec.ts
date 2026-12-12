@@ -170,6 +170,45 @@ describe("study-area persistence", () => {
     });
   });
 
+  it("recovers from an oversized stored span and preserves a good selection on a failed save", () => {
+    const oversized = {
+      type: "Polygon",
+      coordinates: [
+        [
+          [0, 0],
+          [36_000_000, 0],
+          [1, 1],
+          [0, 0],
+        ],
+      ],
+    };
+    const key = "geojson:paleocar_v3";
+    localStorage.setItem(key, JSON.stringify(oversized));
+    const studyArea = useStudyArea();
+    studyArea.restore();
+    expect(useDatasetStore().geoJson).toBeNull();
+    expect(useMessagesStore().messages.at(-1)?.message).toContain(
+      "replacement",
+    );
+
+    studyArea.save(area);
+    // A collinear ring across the seam produces no polygon after clipping.
+    const collapsed = {
+      type: "Polygon",
+      coordinates: [
+        [
+          [179, 0],
+          [181, 0],
+          [182, 0],
+          [179, 0],
+        ],
+      ],
+    };
+    expect(() => studyArea.save(collapsed)).toThrow("could not be split");
+    expect(useDatasetStore().geoJson).toEqual(area);
+    expect(JSON.parse(localStorage.getItem(key)!)).toEqual(area);
+  });
+
   it("keeps a transient active area instead of replacing it with the persisted one", () => {
     localStorage.setItem("geojson:paleocar_v3", JSON.stringify(area));
     const transient = { type: "Point", coordinates: [1, 2] };

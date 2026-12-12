@@ -283,6 +283,7 @@ const drawing = createStudyAreaController({
   geometry: () => datasetStore.geoJson,
   save: studyArea.save,
   clear: studyArea.clear,
+  onSaveError: (message) => messageStore.error(message),
   onTool: (tool) => {
     activeTool.value = tool;
   },

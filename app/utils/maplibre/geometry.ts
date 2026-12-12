@@ -312,17 +312,17 @@ function placeGeometry(geometry: any, shift: number) {
   const range = longitudeRange([{ coordinates }]);
   if (!range || (inRange(range[0]) && inRange(range[1])))
     return { geometry: { ...geometry, coordinates } };
-  let pieces: Position[][][] = [];
+  let pieces: Position[][][];
   try {
     pieces = splitAtSeam(
       geometry.type === "Polygon" ? [coordinates] : coordinates,
       range,
     );
   } catch {
-    // If the cut fails (malformed positions, say), the shape is kept as it is
-    // and the API rejects it.
+    pieces = [];
   }
-  if (pieces.length === 0) return { geometry: { ...geometry, coordinates } };
+  if (pieces.length === 0)
+    throw new Error("The polygon could not be split at the 180° meridian.");
   return {
     split: true,
     geometry:
@@ -379,7 +379,14 @@ function place(geoJson: any, shift: number, middle: number): any {
 export function wrapLongitudes<T>(geoJson: T): T {
   const range = longitudeRange(geometriesOf(geoJson));
   if (!range || (inRange(range[0]) && inRange(range[1]))) return geoJson;
-  const middle = (range[0] + range[1]) / 2;
+  // Legacy selections can be many world copies away. Only their span
+  // determines how many bands clipping would have to visit.
+  if (
+    range[1] - range[0] > 360 ||
+    !range.every((lon) => Number.isSafeInteger(Math.round(lon / 360)))
+  )
+    throw new Error("The study area exceeds the supported map extent.");
+  const middle = range[0] + (range[1] - range[0]) / 2;
   const shift = -360 * Math.round(middle / 360);
   return place(geoJson, shift, middle + shift);
 }
