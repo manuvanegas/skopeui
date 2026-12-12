@@ -158,6 +158,34 @@ describe("route /", () => {
     expect(page.text()).toContain("No datasets found");
   });
 
+  it("[behavior] keeps the previous page's dataset until this page is shown", async () => {
+    // Nuxt keeps the previous page on screen while this one loads its list.
+    let finish: () => void = () => undefined;
+    metadataActions.loadAllDatasetMetadata = vi.fn(
+      () => new Promise<void>((resolve) => (finish = resolve)),
+    );
+    vi.stubGlobal(
+      "useAsyncData",
+      vi.fn(async (_key: unknown, handler: () => unknown) => {
+        await handler();
+        return { data: { value: null }, error: { value: null } };
+      }),
+    );
+
+    const mounting = mountWithSuspense(IndexPage, {
+      global: { stubs: layoutStubs },
+    });
+    await flushPromises();
+    expect(datasetStore.setMetadata).not.toHaveBeenCalled();
+    expect(datasetStore.clearTimeSeries).not.toHaveBeenCalled();
+
+    finish();
+    await mounting;
+    await flushPromises();
+    expect(datasetStore.setMetadata).toHaveBeenCalledWith(null);
+    expect(datasetStore.clearTimeSeries).toHaveBeenCalled();
+  });
+
   it("[behavior] says the datasets failed to load instead of none found", async () => {
     metadataActions.loadAllDatasetMetadata = vi.fn(async () => {
       throw new Error("Request failed with status 500");

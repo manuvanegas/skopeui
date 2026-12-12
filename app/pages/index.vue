@@ -43,7 +43,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import ListItem from "@/components/dataset/ListItem.vue";
 import LoadingSpinner from "@/components/LoadingSpinner.vue";
 import Search from "@/components/dataset/Search.vue";
@@ -62,8 +62,12 @@ const loadFailed = ref(false);
 // No "no datasets found" before the list has had a chance to arrive.
 const loading = ref(true);
 
-datasetStore.clearTimeSeries();
-datasetStore.setMetadata(null);
+// Clear the dataset once this page is shown: during setup the previous page
+// is still on screen, and would show its "unavailable" warning meanwhile.
+onMounted(() => {
+  datasetStore.clearTimeSeries();
+  datasetStore.setMetadata(null);
+});
 
 await useAsyncData(
   "landingPageMetadata",
