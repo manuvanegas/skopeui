@@ -1126,6 +1126,35 @@ describe("MapLibre", () => {
     wrapper.unmount();
   });
 
+  it("[behavior] imports a one-part multipolygon as a polygon", async () => {
+    const wrapper = mount(MapLibre, { global: { stubs: uiStubs } });
+    const input = wrapper.get<HTMLInputElement>("#loadGeoJsonFile");
+    const rings = [
+      [
+        [-109, 36],
+        [-108, 36],
+        [-108, 37],
+        [-109, 36],
+      ],
+    ];
+    Object.defineProperty(input.element, "files", {
+      value: [
+        {
+          text: async () =>
+            JSON.stringify({ type: "MultiPolygon", coordinates: [rings] }),
+        },
+      ],
+    });
+    await input.trigger("change");
+    await flushPromises();
+    expect(mocks.studyArea.save).toHaveBeenCalledWith({
+      type: "Feature",
+      properties: {},
+      geometry: { type: "Polygon", coordinates: rings },
+    });
+    wrapper.unmount();
+  });
+
   it("[behavior] zooms to a point shape without zooming all the way in", async () => {
     vi.useFakeTimers();
     mocks.datasetStore.geoJson = {

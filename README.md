@@ -39,7 +39,7 @@ images and do not renew development volumes.
 ## External study-area handoff
 
 CyberSW and other browser clients can POST a `studyArea` field to
-`/dataset/<dataset_id>` to open the selection map with that point or polygon
+`/dataset/<dataset_id>` to open the selection map with that area
 selected. The selection replaces the dataset's previously saved study area and
 is persisted through the normal study-area workflow. This returns the HTML page;
 it does not submit a time-series extraction.
@@ -54,9 +54,11 @@ curl --data-urlencode 'studyArea={"type":"Feature","properties":{},"geometry":{"
 The legacy CyberSW request using `--data 'studyArea={...}'` with
 `Content-Type: application/json` remains supported. JSON objects with a
 `studyArea` field (a GeoJSON object or JSON string) are also accepted. A single
-Feature, geometry, or one-feature FeatureCollection containing a Point or Polygon
-is supported; missing, malformed, empty, or multiple study features return HTTP
-400. The POST response is marked `Cache-Control: no-store`.
+Feature, geometry, or one-feature FeatureCollection containing a Point, Polygon
+or MultiPolygon is supported, under the same rules as a GeoJSON upload; a
+MultiPolygon of one part (as CyberSW sends) is stored as a Polygon. Anything
+else returns HTTP 400 with the reason in the error message. The POST response
+is marked `Cache-Control: no-store`.
 
 ## Deployment
 

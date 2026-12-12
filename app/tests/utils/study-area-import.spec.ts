@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseImportedStudyArea } from "@/utils/studyArea";
+import { parseImportedStudyArea, singlePartAsPolygon } from "@/utils/studyArea";
 import savedRequest from "@/tests/fixtures/saved-analysis-multipolygon.json";
 import { parseSavedAnalysis } from "@/utils/savedAnalysis";
 
@@ -165,5 +165,52 @@ describe("study-area imports", () => {
     },
   ])("rejects invalid or unsupported geometry: %j", (input) => {
     expect(() => parseImportedStudyArea(input)).toThrow();
+  });
+});
+
+describe("one-part multipolygons", () => {
+  const onePart = { type: "MultiPolygon", coordinates: [[ring]] };
+
+  it("become a polygon, as a feature or a bare geometry", () => {
+    const feature = {
+      type: "Feature",
+      properties: { name: "Study area" },
+      geometry: onePart,
+    };
+    expect(singlePartAsPolygon(feature)).toEqual({
+      ...feature,
+      geometry: polygon,
+    });
+    expect(singlePartAsPolygon(onePart)).toEqual(polygon);
+  });
+
+  it("keep interior rings", () => {
+    const hole = [
+      [-108.8, 36.2],
+      [-108.6, 36.2],
+      [-108.6, 36.3],
+      [-108.8, 36.2],
+    ];
+    expect(
+      singlePartAsPolygon({
+        type: "MultiPolygon",
+        coordinates: [[ring, hole]],
+      }),
+    ).toEqual({ type: "Polygon", coordinates: [ring, hole] });
+  });
+
+  it.each([point, polygon, multipolygon, null])(
+    "leave anything else as it is: %j",
+    (geometry) => {
+      expect(singlePartAsPolygon(geometry)).toBe(geometry);
+    },
+  );
+
+  it("stay as saved in a saved analysis", () => {
+    const saved = savedRequest.selected_area.geometry;
+    expect([saved.type, saved.coordinates.length]).toEqual(["MultiPolygon", 1]);
+    expect(parseSavedAnalysis(savedRequest).selected_area).toEqual(
+      savedRequest.selected_area,
+    );
   });
 });

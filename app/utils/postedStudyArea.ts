@@ -1,23 +1,17 @@
-import { hasStudyArea } from "./studyArea";
+import { parseImportedStudyArea, singlePartAsPolygon } from "./studyArea";
 
-/** CyberSW historically sends form data even with a JSON Content-Type. */
+/** CyberSW historically sends form data even with a JSON Content-Type. The
+ *  area follows the GeoJSON upload rules. */
 export function parsePostedStudyArea(body: string): unknown {
-  const data = body.trim().startsWith("{")
-    ? JSON.parse(body).studyArea
-    : new URLSearchParams(body).get("studyArea");
-  const area = typeof data === "string" ? JSON.parse(data) : data;
-  const feature =
-    area?.type === "FeatureCollection" && area.features?.length === 1
-      ? area.features[0]
-      : area;
-  const geometry = feature?.type === "Feature" ? feature.geometry : feature;
-  if (
-    !hasStudyArea(geometry) ||
-    !["Point", "Polygon"].includes(geometry?.type)
-  ) {
-    throw new Error("studyArea must contain one GeoJSON point or polygon.");
+  let data: unknown;
+  try {
+    data = body.trim().startsWith("{")
+      ? JSON.parse(body).studyArea
+      : new URLSearchParams(body).get("studyArea");
+    if (typeof data === "string") data = JSON.parse(data);
+  } catch {
+    throw new Error("studyArea is not valid JSON.");
   }
-  return feature?.type === "Feature"
-    ? feature
-    : { type: "Feature", properties: {}, geometry };
+  if (data == null) throw new Error("The request has no studyArea.");
+  return singlePartAsPolygon(parseImportedStudyArea(data));
 }

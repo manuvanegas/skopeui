@@ -72,6 +72,29 @@ export function parseImportedStudyArea(value: unknown): unknown {
     : { type: "Feature", properties: {}, geometry };
 }
 
+/** A MultiPolygon of one part as a Polygon, so an area from another tool (CyberSW
+ *  sends every area as a MultiPolygon) is stored like one drawn here. Anything
+ *  else is returned as it is. Saved analyses keep their geometry unchanged, so
+ *  this applies only where an area enters: uploads and posted areas. */
+export function singlePartAsPolygon<T>(area: T): T {
+  const value = area as any;
+  const geometry = value?.type === "Feature" ? value.geometry : value;
+  if (
+    geometry?.type !== "MultiPolygon" ||
+    !Array.isArray(geometry.coordinates) ||
+    geometry.coordinates.length !== 1
+  )
+    return area;
+  const polygon = {
+    ...geometry,
+    type: "Polygon",
+    coordinates: geometry.coordinates[0],
+  };
+  return (
+    value.type === "Feature" ? { ...value, geometry: polygon } : polygon
+  ) as T;
+}
+
 /** Whether GeoJSON contains drawable geometry; API validation remains separate. */
 export function hasStudyArea(value: unknown): boolean {
   if (!value || typeof value !== "object") return false;

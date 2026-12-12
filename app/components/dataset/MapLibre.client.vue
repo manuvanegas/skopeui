@@ -150,7 +150,7 @@ import { useStudyArea } from "@/composables/useStudyArea";
 import { useAppStore } from "@/stores/app";
 import { useDatasetStore } from "@/stores/dataset";
 import { useMessagesStore } from "@/stores/messages";
-import { parseImportedStudyArea } from "@/utils/studyArea";
+import { parseImportedStudyArea, singlePartAsPolygon } from "@/utils/studyArea";
 import { getBasemaps, DEFAULT_BASEMAP_ID } from "@/utils/maplibre/basemaps";
 import { createMapScene } from "@/utils/maplibre/scene";
 import { createRasterController } from "@/utils/maplibre/raster";
@@ -364,7 +364,7 @@ async function loadGeoJson(event: Event) {
     } catch {
       throw new Error("The file is not valid JSON. Choose a GeoJSON file.");
     }
-    const feature = parseImportedStudyArea(data);
+    const feature = singlePartAsPolygon(parseImportedStudyArea(data));
     studyArea.save(feature);
   } catch (error) {
     if (!isCurrent()) return;
