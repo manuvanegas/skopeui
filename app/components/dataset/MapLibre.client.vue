@@ -18,11 +18,11 @@
         <label class="opacity-slider">
           Dataset opacity
           <input
-            v-model.number="appStore.rasterOpacityPercent"
+            v-model.number="rasterOpacityPercent"
             type="range"
             min="0"
             max="100"
-            :aria-valuetext="appStore.rasterOpacityPercent + '%'"
+            :aria-valuetext="rasterOpacityPercent + '%'"
           />
         </label>
         <label class="opacity-value">
@@ -33,7 +33,7 @@
             max="100"
             step="1"
             aria-label="Dataset opacity in percent"
-            :value="opacityDraft ?? appStore.rasterOpacityPercent"
+            :value="opacityDraft ?? rasterOpacityPercent"
             @input="updateOpacityFromInput"
             @blur="commitOpacityInput"
             @keydown.enter.prevent="commitOpacityInput"
@@ -190,6 +190,16 @@ const currentStep = computed(() =>
   appStore.stepNames.findIndex((step: unknown) => step === route.name),
 );
 const isSelectArea = computed(() => currentStep.value === 1);
+// Each map keeps its own data-layer opacity (see the app store).
+const opacityMap = computed(() =>
+  isSelectArea.value ? "selectArea" : "visualize",
+);
+const rasterOpacityPercent = computed({
+  get: () => appStore.rasterOpacityPercent[opacityMap.value],
+  set: (percent: number) => {
+    appStore.rasterOpacityPercent[opacityMap.value] = percent;
+  },
+});
 const cutAtSeam = computed(() => isCutAtSeam(datasetStore.geoJson));
 const activeTool = ref<string | null>(null);
 const cursorHint = computed(
@@ -236,7 +246,7 @@ const legendOptions = computed((): ColorbarOptions | null => {
 
 const raster = createRasterController({
   template: () => tileTemplate.value,
-  opacity: () => appStore.rasterOpacityPercent / 100,
+  opacity: () => rasterOpacityPercent.value / 100,
   bounds: () => metadata.value?.bbox,
   legendOptions: () => legendOptions.value,
   legendPosition: () => (isSelectArea.value ? "bottom-right" : "bottom-left"),
@@ -306,7 +316,7 @@ const opacityDraft = ref<string | null>(null);
 function updateOpacityFromInput(event: Event) {
   const input = event.currentTarget as HTMLInputElement;
   if (input.validity.valid && Number.isInteger(input.valueAsNumber)) {
-    appStore.rasterOpacityPercent = input.valueAsNumber;
+    rasterOpacityPercent.value = input.valueAsNumber;
     opacityDraft.value = null;
   } else {
     opacityDraft.value = input.value;
@@ -317,10 +327,10 @@ function commitOpacityInput(event: Event) {
   const input = event.currentTarget as HTMLInputElement;
   if (Number.isFinite(input.valueAsNumber)) {
     const rounded = Math.round(input.valueAsNumber);
-    appStore.rasterOpacityPercent = Math.min(100, Math.max(0, rounded));
+    rasterOpacityPercent.value = Math.min(100, Math.max(0, rounded));
   }
   opacityDraft.value = null;
-  input.value = String(appStore.rasterOpacityPercent);
+  input.value = String(rasterOpacityPercent.value);
 }
 
 function getTileTemplate(): string | null {
@@ -415,7 +425,7 @@ watch(
     raster.preloadStep(preloadStep);
   },
 );
-watch(() => appStore.rasterOpacityPercent, raster.updateOpacity);
+watch(rasterOpacityPercent, raster.updateOpacity);
 watch(tileTemplate, () => raster.reset(props.step));
 watch([legendOptions, legendVisible], ([options, visible]) =>
   raster.updateLegend(visible ? options : null),

@@ -32,7 +32,7 @@ const mocks = vi.hoisted(() => {
   };
 
   const appStore = {
-    rasterOpacityPercent: 70,
+    rasterOpacityPercent: { selectArea: 40, visualize: 70 },
     stepNames: [
       "index",
       "dataset-id",
@@ -250,7 +250,7 @@ const uiStubs = {
 
 describe("MapLibre", () => {
   beforeEach(() => {
-    mocks.appStore.rasterOpacityPercent = 70;
+    mocks.appStore.rasterOpacityPercent = { selectArea: 40, visualize: 70 };
     vi.stubGlobal("useRoute", () => mocks.routeState);
     vi.stubGlobal("useNuxtApp", () => ({
       $download: { saveAs: mocks.download },
@@ -582,12 +582,12 @@ describe("MapLibre", () => {
     },
   );
 
-  it("keeps dataset opacity across map views and pending year swaps", async () => {
+  it("keeps each map's dataset opacity across map views and pending year swaps", async () => {
     const options = { global: { stubs: uiStubs } };
     const select = mount(MapLibre, options);
     await flushPromises();
     const selector = 'input[type="range"]';
-    expect(select.get<HTMLInputElement>(selector).element.value).toBe("70");
+    expect(select.get<HTMLInputElement>(selector).element.value).toBe("40");
     const exact = 'input[aria-label="Dataset opacity in percent"]';
     const field = select.get<HTMLInputElement>(exact);
     await select.get(selector).setValue("82");
@@ -616,8 +616,8 @@ describe("MapLibre", () => {
     const visualize = mount(MapLibre, options);
     await flushPromises();
     const map = mocks.mapInstances[1];
-    expect(visualize.get<HTMLInputElement>(selector).element.value).toBe("35");
-    expect(map.getLayer("cog-layer-a").paint["raster-opacity"]).toBe(0.35);
+    expect(visualize.get<HTMLInputElement>(selector).element.value).toBe("70");
+    expect(map.getLayer("cog-layer-a").paint["raster-opacity"]).toBe(0.7);
 
     await visualize.setProps({ step: 104 });
     await visualize.get(exact).setValue("0");
@@ -636,6 +636,14 @@ describe("MapLibre", () => {
       0.61,
     );
     visualize.unmount();
+
+    mocks.routeState.name = "dataset-id";
+    const selectAgain = mount(MapLibre, options);
+    await flushPromises();
+    expect(selectAgain.get<HTMLInputElement>(selector).element.value).toBe(
+      "35",
+    );
+    selectAgain.unmount();
   });
 
   it("[behavior] acknowledges a year only after its raster swap renders", async () => {

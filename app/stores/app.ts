@@ -30,7 +30,10 @@ export const useAppStore = defineStore("app", {
   state: () => ({
     isNavigationVisible: false,
     isFirstVisit: true,
-    rasterOpacityPercent: 70,
+    // The data layer's opacity, kept per map. Select Area starts lighter, so
+    // the basemap shows while choosing an area; every other map uses
+    // "visualize".
+    rasterOpacityPercent: { selectArea: 40, visualize: 70 },
   }),
   getters: {
     steps: () => steps,

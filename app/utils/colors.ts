@@ -44,10 +44,11 @@ export const MAP_COLORS = {
   drawing: PALETTE.mustard,
 };
 
-/** How much the study area's fill covers the map: while drawing it, and over
- *  a data layer, where more would tint the data's colors. */
+/** How much the study area's fill covers the map: while drawing it on Select
+ *  Area, and on the other maps. Both show a data layer under the area, which a
+ *  heavier fill would tint and hide. */
 export const MAP_OPACITIES = {
-  studyAreaDrawing: 0.2,
+  studyAreaDrawing: 0.1,
   studyAreaOverData: 0.1,
 };
 
