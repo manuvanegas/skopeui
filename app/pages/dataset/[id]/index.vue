@@ -156,14 +156,14 @@ function keepGeometry() {
 </script>
 <style scoped>
 /* The viewport less the app bar, step bar and page title, so the panels fit
-   a laptop screen. */
+   a laptop screen. A minimum, so the map can grow to fit its toolbar. */
 .map-flex {
-  height: calc(100vh - 250px);
+  min-height: calc(100vh - 250px);
 }
 
 @media all and (max-width: 960px) {
   .map-flex {
-    height: 400px;
+    min-height: 400px;
   }
 }
 

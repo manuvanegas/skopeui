@@ -1,6 +1,7 @@
 <template>
   <v-card
     class="map-card"
+    :class="{ 'select-area': isSelectArea }"
     height="100%"
     width="100%"
     elevation="1"
@@ -445,6 +446,18 @@ watch([legendOptions, legendVisible], ([options, visible]) =>
   position: relative;
   z-index: 1;
   overflow: visible;
+}
+
+/* Tall enough for the whole drawing toolbar (about 285 px); when the window
+   is shorter, the page scrolls instead. Phones have their own minimum below. */
+@media (min-width: 600px) {
+  .select-area .map {
+    min-height: auto;
+  }
+
+  .select-area .map-frame {
+    min-height: 300px;
+  }
 }
 
 .map-frame {
