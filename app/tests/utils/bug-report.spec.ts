@@ -15,15 +15,22 @@ import {
 const sdk = vi.hoisted(() => ({
   hook: undefined as
     | undefined
-    | ((event: { event_id: string }, response: { statusCode: number }) => void),
-  status: 200,
+    | ((
+        event: { event_id: string },
+        response: { statusCode?: number },
+      ) => void),
+  status: 200 as number | undefined,
   respond: true,
+  options: vi.fn(),
   capture: vi.fn(),
   close: vi.fn(),
   unsubscribe: vi.fn(),
 }));
 vi.mock("@sentry/nuxt", () => ({
   BrowserClient: class {
+    constructor(options: unknown) {
+      sdk.options(options);
+    }
     init() {}
     on(_hook: string, callback: typeof sdk.hook) {
       sdk.hook = callback;
@@ -44,7 +51,10 @@ vi.mock("@sentry/nuxt", () => ({
     sdk.capture(params, hint);
     if (sdk.respond)
       queueMicrotask(() =>
-        sdk.hook?.({ event_id: hint.event_id }, { statusCode: sdk.status }),
+        sdk.hook?.(
+          { event_id: hint.event_id },
+          sdk.status == null ? {} : { statusCode: sdk.status },
+        ),
       );
     return hint.event_id;
   },
@@ -115,6 +125,15 @@ describe("bug report privacy and delivery", () => {
     expect(sdk.capture).not.toHaveBeenCalled();
     const reference = await sendBugReport(report);
     expect(reference).toMatch(/^[0-9a-f]{32}$/);
+    expect(sdk.options).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tunnel: "/api/feedback",
+        sendClientReports: false,
+        transportOptions: expect.objectContaining({
+          fetchOptions: { credentials: "omit", mode: "same-origin" },
+        }),
+      }),
+    );
     expect(sdk.capture).toHaveBeenCalledOnce();
     const [params, hint] = sdk.capture.mock.calls[0]!;
     expect(params.message).toBe(report.message);
@@ -126,6 +145,12 @@ describe("bug report privacy and delivery", () => {
   it("does not claim success for a rejected ingestion response", async () => {
     sdk.status = 429;
     await expect(sendBugReport(report)).rejects.toThrow("not accepted");
+  });
+  it("offers network and content blocker troubleshooting without an HTTP response", async () => {
+    sdk.status = undefined;
+    await expect(sendBugReport(report)).rejects.toThrow(
+      "Your browser could not reach the reporting service",
+    );
   });
   it("does not treat an event ID without a response as successful delivery", async () => {
     vi.useFakeTimers();

@@ -26,6 +26,11 @@ replay, automatic error or breadcrumb integrations and does not inherit the
 application's ambient user context. Sending a report does not enable general
 client telemetry. Screenshots are supplied explicitly, never captured silently.
 
+The browser posts the report to `/api/feedback` on the app's own origin. The
+Nuxt server forwards it to the configured Sentry project over HTTPS. Browser
+tracker filters can block direct Sentry requests while still allowing the form
+submission to the app.
+
 `NUXT_PUBLIC_SENTRY_DSN` configures the public feedback ingestion address at
 container startup. It defaults to the existing SKOPE project. No account token
 is exposed. Configure an empty value to disable sending. Private account access

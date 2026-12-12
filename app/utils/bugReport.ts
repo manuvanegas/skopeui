@@ -67,6 +67,8 @@ export function reportJson(
 }
 
 export const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
+export const MAX_DIAGNOSTICS_BYTES = 2 * 1024 * 1024;
+export const FEEDBACK_ENVELOPE_TYPE = "application/x-sentry-envelope";
 const SCREENSHOT_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
 export function validReportScreenshot(file?: File): boolean {
@@ -93,7 +95,7 @@ export async function sendBugReport(options: {
       data: new TextEncoder().encode(options.diagnostics),
     },
   ];
-  if (attachments[0]!.data.byteLength > 2 * 1024 * 1024)
+  if (attachments[0]!.data.byteLength > MAX_DIAGNOSTICS_BYTES)
     throw new Error(
       "The study area is too large to attach. Remove it and try again.",
     );
@@ -133,10 +135,16 @@ export async function sendBugReport(options: {
   } = sdk;
   const client = new BrowserClient({
     dsn: options.dsn,
+    tunnel: "/api/feedback",
     transport: makeFetchTransport,
+    transportOptions: {
+      headers: { "Content-Type": FEEDBACK_ENVELOPE_TYPE },
+      fetchOptions: { credentials: "omit", mode: "same-origin" },
+    },
     stackParser: defaultStackParser,
     integrations: [],
     release: options.buildId,
+    sendClientReports: false,
     dataCollection: { userInfo: false },
   });
   client.init();
@@ -165,18 +173,22 @@ export async function sendBugReport(options: {
       );
       unsubscribe = client.on("afterSendEvent", (event, response) => {
         if (event.event_id !== reportId) return;
-        if (
-          response.statusCode != null &&
-          response.statusCode >= 200 &&
-          response.statusCode < 300
-        )
+        const status = response.statusCode;
+        if (status == null) {
+          reject(
+            new Error(
+              "Your browser could not reach the reporting service. Check your connection or allow this site in your content blocker, then retry or save a copy.",
+            ),
+          );
+        } else if (status >= 200 && status < 300) {
           resolve();
-        else
+        } else {
           reject(
             new Error(
               "The report was not accepted. Keep a copy and contact the SKOPE team.",
             ),
           );
+        }
       });
       captureFeedback(
         {
